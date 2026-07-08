@@ -1,5 +1,39 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+A shop directory: authenticated users register a shop with a Google-verified
+address, and anyone signed in can search the directory by location, name, or
+category.
+
+## Setup
+
+1. **Supabase**
+   - Create a project at [supabase.com](https://supabase.com).
+   - Run the migration in `supabase/migrations/0001_init.sql` (SQL editor, or
+     `supabase db push` if you're using the CLI). It creates the `shops`
+     table, row-level security policies, and the `nearby_shops` search
+     function.
+   - Under Settings → API Keys (or the project's Connect dialog), copy the
+     Project URL and the **publishable key** (`sb_publishable_...`) — the
+     modern replacement for the legacy anon key. Don't use the connection
+     string from the Postgres/Connect tab; that's a database credential, not
+     the API URL.
+   - By default new signups require email confirmation — the confirmation
+     link points at `/auth/confirm`, handled by
+     `app/auth/confirm/route.ts`.
+
+2. **Google Places API (New)**
+   - In Google Cloud Console, enable the **Places API (New)** and create an
+     API key.
+   - Restrict the key to the Places API (and, if possible, to your server's
+     IP) — it's used server-side only, never exposed to the browser.
+
+3. **Environment variables**
+   - Copy `.env.local.example` to `.env.local` and fill in the three values
+     above (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+     `GOOGLE_PLACES_API_KEY`). Real secrets go in `.env.local` only — it's
+     gitignored. Never put real values in `.env.local.example`, which is
+     committed to the repo.
+
 ## Getting Started
 
 First, run the development server:
