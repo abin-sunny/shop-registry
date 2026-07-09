@@ -47,10 +47,11 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (request.nextUrl.pathname.startsWith("/protected") && !user) {
-    // no user, redirect to the login page. Only /protected requires auth —
-    // shop browsing (/shops) is intentionally public, matching the
-    // "publicly readable" RLS policy on the shops table.
+  const { pathname } = request.nextUrl;
+  if ((pathname === "/shops/new" || pathname.startsWith("/shops/new/")) && !user) {
+    // no user, redirect to the login page. Only shop registration (/shops/new)
+    // requires auth — shop browsing (/shops, /shops/[id]) is intentionally
+    // public, matching the "publicly readable" RLS policy on the shops table.
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     return NextResponse.redirect(url);

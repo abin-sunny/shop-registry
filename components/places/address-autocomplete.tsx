@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import {
   Combobox,
   ComboboxContent,
@@ -10,7 +17,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import { InputGroupAddon } from "@/components/ui/input-group";
+import { InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
@@ -31,6 +38,11 @@ interface AddressAutocompleteProps {
   showSearchIcon?: boolean;
 }
 
+export interface AddressAutocompleteHandle {
+  /** Show text in the input without triggering an address-suggestion lookup. */
+  setText: (text: string) => void;
+}
+
 function newSessionToken() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -41,14 +53,20 @@ function suggestionLabel(suggestion: Suggestion) {
   return `${suggestion.mainText}${suggestion.secondaryText ? `, ${suggestion.secondaryText}` : ""}`;
 }
 
-export function AddressAutocomplete({
-  label,
-  placeholder = "Search for an address…",
-  onSelect,
-  onClear,
-  className,
-  showSearchIcon = false,
-}: AddressAutocompleteProps) {
+export const AddressAutocomplete = forwardRef<
+  AddressAutocompleteHandle,
+  AddressAutocompleteProps
+>(function AddressAutocomplete(
+  {
+    label,
+    placeholder = "Search for an address…",
+    onSelect,
+    onClear,
+    className,
+    showSearchIcon = false,
+  },
+  ref,
+) {
   const inputId = useId();
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -60,9 +78,31 @@ export function AddressAutocomplete({
   // Bumped on every selection and on clear so a late-resolving place-details
   // fetch can tell it's stale and avoid overwriting a newer selection/clear.
   const detailsRequestIdRef = useRef(0);
+  // Set when the input text is filled programmatically (e.g. "Current
+  // location") so the debounced effect skips the autocomplete lookup once.
+  const skipFetchRef = useRef(false);
   const debouncedQuery = useDebounce(query, 300);
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      setText(text: string) {
+        detailsRequestIdRef.current += 1;
+        skipFetchRef.current = true;
+        setSelected(null);
+        setSuggestions([]);
+        setError(null);
+        setQuery(text);
+      },
+    }),
+    [],
+  );
+
   useEffect(() => {
+    if (skipFetchRef.current) {
+      skipFetchRef.current = false;
+      return;
+    }
     if (debouncedQuery.trim().length < 3) return;
 
     const controller = new AbortController();
@@ -104,6 +144,17 @@ export function AddressAutocomplete({
       setSelected(null);
       onClear?.();
     }
+  }
+
+  // Resets the field to empty and tells the parent to drop the resolved place.
+  // Bumps the details request id so a late place-details fetch can't repopulate.
+  function clearInput() {
+    detailsRequestIdRef.current += 1;
+    setQuery("");
+    setSelected(null);
+    setSuggestions([]);
+    setError(null);
+    onClear?.();
   }
 
   async function handleValueChange(suggestion: Suggestion | null) {
@@ -162,11 +213,24 @@ export function AddressAutocomplete({
           id={inputId}
           placeholder={placeholder}
           disabled={resolving}
+          showTrigger={false}
           className={cn(className)}
         >
           {showSearchIcon && (
             <InputGroupAddon align="inline-start">
               <MagnifyingGlassIcon className="text-muted-foreground" />
+            </InputGroupAddon>
+          )}
+          {query.trim().length > 0 && (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="Clear address"
+                onClick={clearInput}
+                disabled={resolving}
+              >
+                <XIcon />
+              </InputGroupButton>
             </InputGroupAddon>
           )}
         </ComboboxInput>
@@ -191,4 +255,4 @@ export function AddressAutocomplete({
       {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
     </div>
   );
-}
+});

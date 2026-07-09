@@ -15,7 +15,12 @@ export function LogoutButton() {
   };
 
   return (
-    <Button onClick={logout} size="sm" variant="ghost">
+    <Button
+      onClick={logout}
+      size="sm"
+      variant="ghost"
+      className="rounded-full px-4 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+    >
       Log out
     </Button>
   );

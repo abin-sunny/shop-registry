@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { MapPinIcon } from "@phosphor-icons/react";
-import { AddressAutocomplete } from "@/components/places/address-autocomplete";
+import {
+  AddressAutocomplete,
+  type AddressAutocompleteHandle,
+} from "@/components/places/address-autocomplete";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,8 +52,12 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [activeShopId, setActiveShopId] = useState<string | null>(initialResults[0]?.id ?? null);
+  // Bumped on clear to remount <AddressAutocomplete>, whose selected address
+  // lives in its own internal state and can't be reset from here otherwise.
+  const [autocompleteKey, setAutocompleteKey] = useState(0);
 
   const mapRef = useRef<MapLibreMap | null>(null);
+  const addressRef = useRef<AddressAutocompleteHandle | null>(null);
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
   // Bumped on every call so an out-of-order response from a superseded search
   // can detect it's stale and skip applying its (now-outdated) results.
@@ -100,6 +107,7 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
         setPlace({ placeId: "", formattedAddress: "Current location", latitude: lat, longitude: lng });
+        addressRef.current?.setText("Current location");
         setLocating(false);
         runSearch({ lat, lng });
       },
@@ -109,6 +117,27 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
       }
     );
   }
+
+  // Resets every filter and the result list back to the initial page load.
+  // Invalidates any in-flight search so a late response can't repopulate results.
+  const clearSearch = useCallback(() => {
+    searchRequestIdRef.current += 1;
+    setPlace(null);
+    setRadius(5000);
+    setCategory("");
+    setQuery("");
+    setResults(initialResults);
+    setActiveShopId(initialResults[0]?.id ?? null);
+    setError(null);
+    setLoading(false);
+    setAutocompleteKey((key) => key + 1);
+  }, [initialResults]);
+
+  const isFiltered =
+    Boolean(place) ||
+    Boolean(category) ||
+    query.trim().length > 0 ||
+    results !== initialResults;
 
   function selectShop(id: string, { scroll = false }: { scroll?: boolean } = {}) {
     setActiveShopId(id);
@@ -142,14 +171,15 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
           </h1>
           <p className="mt-2 text-lg text-muted-foreground italic">
             From the map to your doorstep.
-            <br />
-            Discover great local shops around you.
+
           </p>
         </div>
 
         <div className="flex flex-col gap-3">
           <div>
             <AddressAutocomplete
+              key={autocompleteKey}
+              ref={addressRef}
               placeholder="Search by city, neighborhood, or address…"
               onSelect={(selectedPlace) => {
                 setPlace(selectedPlace);
@@ -173,7 +203,7 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <Label htmlFor="radius">Radius</Label>
+              <Label className="pb-2" htmlFor="radius">Radius</Label>
               <Select
                 items={RADIUS_OPTIONS}
                 value={radius}
@@ -193,7 +223,7 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
               </Select>
             </div>
             <div>
-              <Label htmlFor="q">Shop name</Label>
+              <Label className="pb-2" htmlFor="q">Shop name</Label>
               <Input
                 id="q"
                 value={query}
@@ -202,7 +232,7 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
               />
             </div>
             <div>
-              <Label htmlFor="category">Category</Label>
+              <Label className="pb-2" htmlFor="category">Category</Label>
               <Select
                 items={CATEGORY_ITEMS}
                 value={category}
@@ -223,9 +253,22 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
             </div>
           </div>
 
-          <Button onClick={() => runSearch()} disabled={loading} className="w-fit rounded-full px-6">
-            {loading ? "Searching…" : "Search shops"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => runSearch()} disabled={loading} className="w-fit rounded-full px-6">
+              {loading ? "Searching…" : "Search shops"}
+            </Button>
+            {isFiltered && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={clearSearch}
+                disabled={loading}
+                className="w-fit rounded-full px-6"
+              >
+                Clear search
+              </Button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -291,6 +334,7 @@ export function ShopSearch({ initialResults }: { initialResults: SearchResult[] 
             showLocate
             onLocate={({ latitude, longitude }) => {
               setPlace({ placeId: "", formattedAddress: "Current location", latitude, longitude });
+              addressRef.current?.setText("Current location");
               runSearch({ lat: latitude, lng: longitude });
             }}
           />

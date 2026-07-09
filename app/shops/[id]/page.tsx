@@ -24,7 +24,7 @@ export default async function ShopDetailPage({
   if (!shop) notFound();
 
   return (
-    <div className="mx-auto min-w-xl  px-4 py-10">
+    <div className="mx-auto w-full max-w-xl px-4 py-10">
       <Card>
         <CardHeader>
           <span className="inline-block w-fit rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">

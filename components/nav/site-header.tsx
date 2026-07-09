@@ -12,21 +12,29 @@ export async function SiteHeader() {
   } = await supabase.auth.getUser();
 
   return (
-    <header className="border-b-2 border-foreground">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5">
-        <Link href="/" className="font-heading text-xl font-black tracking-tight text-foreground">
+    <header className="px-4 py-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between rounded-full bg-card px-6 py-3 shadow-lg ring-1 ring-border">
+        <Link href="/shops" className="font-heading text-xl font-black tracking-tight text-foreground">
           Shop Registry
         </Link>
-        <nav className="flex items-center gap-6">
+        <nav className="flex items-center gap-1">
           <SiteNavLinks isAuthed={!!user} />
           {user ? (
             <LogoutButton />
           ) : (
             <>
-              <Link href="/auth/login" className="text-sm font-semibold text-foreground hover:text-foreground/70">
+              <Link
+                href="/auth/login"
+                className="rounded-full px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              >
                 Log in
               </Link>
-              <Button size="sm" render={<Link href="/auth/sign-up">Sign up</Link>} />
+              <Button
+                size="sm"
+                nativeButton={false}
+                className="h-9 rounded-full bg-amber-500 px-5 text-white hover:bg-amber-500/90"
+                render={<Link href="/auth/sign-up">Sign up</Link>}
+              />
             </>
           )}
           <ThemeSwitcher />
